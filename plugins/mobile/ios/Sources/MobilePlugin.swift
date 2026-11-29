@@ -29,10 +29,76 @@ class MobilePlugin: Plugin {
   private var artwork: MPMediaItemArtwork?
   private var commandsReady = false
   private var interruptions: [NSObjectProtocol] = []
+  private var viewportObservers: [NSObjectProtocol] = []
   private weak var podcastWebView: WKWebView?
+  private let editingHandler = EditingStateHandler()
+
+  private static let canvasColor = UIColor { traits in
+    traits.userInterfaceStyle == .dark
+      ? UIColor(red: 25 / 255, green: 20 / 255, blue: 17 / 255, alpha: 1)
+      : UIColor(red: 250 / 255, green: 247 / 255, blue: 241 / 255, alpha: 1)
+  }
+
+  private func configureViewport(for webview: WKWebView) {
+    let apply = {
+      let scrollView = webview.scrollView
+      scrollView.contentInsetAdjustmentBehavior = .never
+      scrollView.automaticallyAdjustsScrollIndicatorInsets = false
+      scrollView.contentInset = .zero
+      scrollView.scrollIndicatorInsets = .zero
+      webview.autoresizingMask = [.flexibleWidth, .flexibleHeight]
+      if let superview = webview.superview, webview.frame != superview.bounds {
+        webview.frame = superview.bounds
+      }
+      let canvas = Self.canvasColor
+      webview.backgroundColor = canvas
+      scrollView.backgroundColor = canvas
+      webview.superview?.backgroundColor = canvas
+      self.manager.viewController?.view.backgroundColor = canvas
+      webview.window?.backgroundColor = canvas
+      if #available(iOS 15.0, *) {
+        webview.underPageBackgroundColor = canvas
+      }
+    }
+    if Thread.isMainThread {
+      apply()
+    } else {
+      DispatchQueue.main.async(execute: apply)
+    }
+  }
+
+  private func resetViewportOffset(for webview: WKWebView) {
+    let apply = {
+      let scrollView = webview.scrollView
+      scrollView.contentInsetAdjustmentBehavior = .never
+      scrollView.contentInset = .zero
+      scrollView.scrollIndicatorInsets = .zero
+      if let superview = webview.superview, webview.frame != superview.bounds {
+        webview.frame = superview.bounds
+      }
+      if scrollView.contentOffset != .zero {
+        scrollView.setContentOffset(.zero, animated: false)
+      }
+    }
+    if Thread.isMainThread {
+      apply()
+    } else {
+      DispatchQueue.main.async(execute: apply)
+    }
+  }
 
   override func load(webview: WKWebView) {
     podcastWebView = webview
+    configureViewport(for: webview)
+    DispatchQueue.main.async { [weak self, weak webview] in
+      guard let self, let webview else { return }
+      self.configureViewport(for: webview)
+      self.resetViewportOffset(for: webview)
+    }
+    // Suppress the redundant iOS Translate/Look Up/Copy callout during reading selection (keeps native input editing).
+    webview.configuration.userContentController.removeScriptMessageHandler(forName: "subcastEditing")
+    webview.configuration.userContentController.add(editingHandler, name: "subcastEditing")
+    SubcastReadingMenu.install(for: webview)
     // .playback keeps the web view's <audio> going with the screen locked or the app in the background
     // (with UIBackgroundModes = audio in Info.plist) and ignores the mute switch, like any podcast app.
     let session = AVAudioSession.sharedInstance()
@@ -40,8 +106,23 @@ class MobilePlugin: Plugin {
     // Not activated here: that would stop the music another app is playing as soon as SubCast opens. Playback
     // activates the session when it starts (PodcastAudio.start, nowPlaying).
     webview.configuration.allowsInlineMediaPlayback = true
+    let center = NotificationCenter.default
+    if viewportObservers.isEmpty {
+      for name in [UIResponder.keyboardWillHideNotification, UIResponder.keyboardDidHideNotification] {
+        viewportObservers.append(center.addObserver(forName: name, object: nil, queue: .main) { [weak self, weak webview] _ in
+          guard let self, let webview else { return }
+          self.resetViewportOffset(for: webview)
+        })
+      }
+      for name in [UIApplication.didBecomeActiveNotification, UIDevice.orientationDidChangeNotification] {
+        viewportObservers.append(center.addObserver(forName: name, object: nil, queue: .main) { [weak self, weak webview] _ in
+          guard let self, let webview else { return }
+          self.configureViewport(for: webview)
+          self.resetViewportOffset(for: webview)
+        })
+      }
+    }
     if interruptions.isEmpty {
-      let center = NotificationCenter.default
       interruptions.append(center.addObserver(forName: AVAudioSession.interruptionNotification, object: nil, queue: .main) { [weak self] note in
         if (note.userInfo?[AVAudioSessionInterruptionTypeKey] as? UInt) == AVAudioSession.InterruptionType.began.rawValue {
           self?.trigger("remote", data: ["action": "interruption"])
@@ -57,6 +138,7 @@ class MobilePlugin: Plugin {
 
   deinit {
     interruptions.forEach { NotificationCenter.default.removeObserver($0) }
+    viewportObservers.forEach { NotificationCenter.default.removeObserver($0) }
   }
 
   private let podcast = PodcastAudio()
@@ -333,4 +415,52 @@ class MobilePlugin: Plugin {
 @_cdecl("init_plugin_mobile")
 public func initPlugin() -> Plugin {
   return MobilePlugin()
+}
+
+private final class EditingStateHandler: NSObject, WKScriptMessageHandler {
+  func userContentController(_ userContentController: WKUserContentController, didReceive message: WKScriptMessage) {
+    if let editing = message.body as? Bool {
+      SubcastReadingMenu.isEditing = editing
+    }
+  }
+}
+
+private enum SubcastReadingMenu {
+  static var isEditing = false
+  static weak var targetWebView: WKWebView?
+  private static var installed = false
+
+  static func install(for webView: WKWebView) {
+    targetWebView = webView
+    guard !installed else { return }
+    installed = true
+    let cls: AnyClass = WKWebView.self
+    let origSel = #selector(UIResponder.buildMenu(with:))
+    let swapSel = #selector(WKWebView.subcast_buildMenu(with:))
+    guard let origMethod = class_getInstanceMethod(cls, origSel),
+          let swapMethod = class_getInstanceMethod(cls, swapSel) else { return }
+    if class_addMethod(cls, origSel, method_getImplementation(swapMethod), method_getTypeEncoding(swapMethod)) {
+      class_replaceMethod(cls, swapSel, method_getImplementation(origMethod), method_getTypeEncoding(origMethod))
+    } else {
+      method_exchangeImplementations(origMethod, swapMethod)
+    }
+  }
+}
+
+private extension WKWebView {
+  @objc func subcast_buildMenu(with builder: UIMenuBuilder) {
+    subcast_buildMenu(with: builder)
+    guard self === SubcastReadingMenu.targetWebView,
+          !SubcastReadingMenu.isEditing,
+          builder.system == .context else { return }
+    builder.remove(menu: .standardEdit)
+    builder.remove(menu: .replace)
+    builder.remove(menu: .format)
+    builder.remove(menu: .spelling)
+    builder.remove(menu: .speech)
+    if #available(iOS 16.0, *) {
+      builder.remove(menu: .lookup)
+      builder.remove(menu: .share)
+    }
+  }
 }

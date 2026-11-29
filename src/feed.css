@@ -143,7 +143,7 @@
 }
 
 /* After 划线: the saved line, undo, and the way to all of them */
-.note-flash { position: fixed; z-index: 60; left: 12px; right: 12px; bottom: calc(var(--safe-bottom) + 14px); padding: 12px 14px 6px; border-radius: 18px; background: var(--ink); color: var(--on-ink); box-shadow: 0 14px 40px -12px #0008; animation: note-flash-in .28s cubic-bezier(.2,.8,.3,1) both; }
+.note-flash { position: fixed; z-index: 60; left: calc(12px + var(--safe-left)); right: calc(12px + var(--safe-right)); bottom: calc(var(--safe-bottom) + 14px); padding: 12px 14px 6px; border-radius: 18px; background: var(--ink); color: var(--on-ink); box-shadow: 0 14px 40px -12px #0008; animation: note-flash-in .28s cubic-bezier(.2,.8,.3,1) both; }
 .note-flash-head { display: flex; align-items: center; gap: 6px; font-size: 12.5px; font-weight: 650; opacity: .75; }
 .note-flash-text { margin: 6px 0 2px; font-size: 15px; line-height: 1.5; font-weight: 550; display: -webkit-box; -webkit-line-clamp: 3; -webkit-box-orient: vertical; overflow: hidden; }
 .note-flash-actions { display: flex; justify-content: space-between; }

@@ -6,7 +6,7 @@
    - Minimalist unboxed action icons; accent reserved strictly for active playback, progress, and primary CTAs. */
 
 /* 0. Unified Spatial Grid, Page Headings & Quiet Chrome */
-.m-app { --gutter: 20px; font-family: var(--font); }
+.m-app { --gutter: 20px; --nav-h: 54px; font-family: var(--font); }
 .m-app .page-title, .m-app .page-head .page-title { font-family: var(--display); font-weight: 700; letter-spacing: -.012em; }
 .m-app .m-episode-nav { font-family: var(--font); font-weight: 600; height: 42px; padding-inline: 10px; }
 .m-app .mobile-back-bar { height: 42px; padding-inline: 12px; }
@@ -647,8 +647,8 @@
 
 /* Bottom navigation bar: calm translucent warm paper + hairline divider */
 .m-app .m-nav {
-  height: calc(54px + var(--safe-bottom));
-  padding: 2px 12px var(--safe-bottom);
+  height: calc(var(--nav-h) + var(--safe-bottom));
+  padding: 2px calc(12px + var(--safe-right)) var(--safe-bottom) calc(12px + var(--safe-left));
   background: color-mix(in srgb, var(--bg) 92%, transparent);
   backdrop-filter: saturate(1.5) blur(18px);
   -webkit-backdrop-filter: saturate(1.5) blur(18px);
@@ -661,8 +661,8 @@
 
 /* Floating mini-player: aligned floating warm paper capsule, unboxed clean play toggle */
 .m-app .mini {
-  left: 14px !important; right: 14px !important;
-  bottom: calc(54px + var(--safe-bottom) + 10px) !important;
+  left: calc(14px + var(--safe-left)) !important; right: calc(14px + var(--safe-right)) !important;
+  bottom: calc(var(--nav-h) + var(--safe-bottom) + 10px) !important;
   padding: 8px 10px 8px 10px; gap: 10px;
   border-radius: 16px;
   background: color-mix(in srgb, var(--panel) 95%, transparent);
@@ -684,13 +684,13 @@
 .modal-back:has(.settings-modal) { background: var(--bg); }
 .modal.settings-modal { background: var(--bg); }
 .settings-modal .modal-head {
-  min-height: 48px; padding-inline: var(--gutter);
+  min-height: 48px; padding-inline: calc(var(--gutter) + var(--safe-left)) calc(var(--gutter) + var(--safe-right));
   background: var(--bg); border-bottom: 1px solid var(--line);
 }
 .settings-modal .modal-head h3 { font-size: 16.5px; font-weight: 600; }
 .settings-modal .settings-back { color: var(--text); font-size: 15px; font-weight: 500; margin-inline-start: -6px; }
 .settings-modal .sheet-done { color: var(--text); font-size: 15px; font-weight: 600; margin-inline-end: -4px; }
-.settings-modal .modal-body { padding: 12px var(--gutter) max(24px, var(--safe-bottom)); }
+.settings-modal .modal-body { padding: 12px calc(var(--gutter) + var(--safe-right)) max(24px, var(--safe-bottom)) calc(var(--gutter) + var(--safe-left)); }
 .settings-modal .settings { gap: 20px; }
 .settings-modal .settings-list {
   background: transparent; border-radius: 0;
@@ -720,7 +720,7 @@
 
 /* Web Action Sheets (Android & shared): 20px gutter, warm paper surface, crisp hairline rows */
 .mobile-sheet {
-  padding: 0 var(--gutter) calc(14px + var(--safe-bottom));
+  padding: 0 calc(var(--gutter) + var(--safe-right)) calc(14px + var(--safe-bottom)) calc(var(--gutter) + var(--safe-left));
   border-radius: 22px 22px 0 0; background: var(--bg);
 }
 .mobile-sheet > header { background: var(--bg); padding: 8px 0 6px; }
@@ -732,4 +732,15 @@
 .sheet-rows > button svg { width: 19px; height: 19px; color: var(--muted); }
 .sheet-rows .destructive svg { color: inherit; }
 .sheet-done { color: var(--text); font-size: 15px; }
+
+/* Selection dock: refined editorial bar pinned above dock/mini-player, never occluded */
+.sel-bar.sel-dock {
+  left: calc(14px + var(--safe-left)) !important; right: calc(14px + var(--safe-right)) !important;
+  bottom: calc(var(--safe-bottom) + 14px) !important;
+  z-index: 95; padding: 5px; border-radius: 16px;
+  background: color-mix(in srgb, var(--ink) 95%, transparent);
+  box-shadow: 0 12px 32px -10px rgba(0, 0, 0, .38);
+}
+.sel-bar.sel-dock .sel-actions button { min-height: 40px; font-size: 13px; font-weight: 550; }
+
 

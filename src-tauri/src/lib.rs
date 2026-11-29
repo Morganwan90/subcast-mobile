@@ -56,11 +56,18 @@ fn e<E: std::fmt::Display>(err: E) -> String { err.to_string() }
 #[serde(rename_all = "camelCase")]
 struct Added { show: Option<Show>, episode: Option<Episode> }
 
-pub(crate) fn store(state: &AppState, show: &Show, eps: &[Episode]) -> Res<()> {
+fn store_count(state: &AppState, show: &Show, eps: &[Episode]) -> Res<usize> {
     let mut conn = state.db.lock().unwrap();
     db::upsert_show(&conn, show).map_err(e)?;
     db::upsert_episodes(&mut conn, eps).map_err(e)?;
-    Ok(())
+    if show.kind == "qiaomu" {
+        return db::reconcile_upstream_episodes(&mut conn, &show.id, eps).map_err(e);
+    }
+    Ok(0)
+}
+
+pub(crate) fn store(state: &AppState, show: &Show, eps: &[Episode]) -> Res<()> {
+    store_count(state, show, eps).map(|_| ())
 }
 
 /// Fetches any subscription's latest state. 乔木精读 channels also bring curated Chinese titles, which go straight
@@ -76,6 +83,7 @@ async fn fetch_any(state: &AppState, feed_url: &str, kind: &str) -> anyhow::Resu
         };
         let conn = state.db.lock().unwrap();
         for (orig, zh) in &ch.zh_titles { let _ = db::tr_put(&conn, &short_hash(&format!("zh-CN|{orig}"), 24), zh); }
+        for (ep_id, entry_id) in &ch.rss_rewrites { let _ = db::set_blob(&conn, ep_id, "rss-rewrite-id", entry_id); }
         return Ok((ch.show, ch.episodes));
     }
     feeds::fetch_show(feed_url, kind).await
@@ -181,6 +189,9 @@ async fn preview_show(state: State<'_, AppState>, input: String) -> Res<Preview>
         Fetched::Show(show, eps) => {
             let mut conn = state.db.lock().unwrap();
             db::upsert_episodes(&mut conn, &eps).map_err(e)?;
+            if show.kind == "qiaomu" {
+                let _ = db::reconcile_upstream_episodes(&mut conn, &show.id, &eps);
+            }
             let now = now_ms();
             if let Ok(json) = serde_json::to_string(&show) { let _ = db::set_blob(&conn, &show.id, "show-json", &json); }
             let _ = db::set_blob(&conn, &show.id, "fetched-at", &now.to_string());
@@ -221,7 +232,10 @@ async fn refresh_all(state: State<'_, AppState>) -> Res<Refreshed> {
                     eps.iter().filter(|x| conn.query_row("SELECT 1 FROM episodes WHERE id=?1", [&x.id], |_| Ok(())).is_ok()).count()
                 };
                 let fresh = Show { id: s.id.clone(), kind: s.kind.clone(), ..fresh };
-                if store(&state, &fresh, &eps).is_ok() { ok += 1; fresh_eps += eps.len() - known; }
+                if let Ok(reconciled) = store_count(&state, &fresh, &eps) {
+                    ok += 1;
+                    fresh_eps += eps.len().saturating_sub(known).saturating_sub(reconciled);
+                }
             }
         }
         Ok(Refreshed { shows: ok, new_episodes: fresh_eps, skipped: false })
@@ -454,9 +468,19 @@ fn asr_emit(app: &AppHandle, id: &str, stage: &str, progress: f64, message: Opti
 /// A 乔木精读 episode's page: fills in its audio address and keeps the Chinese deep-read.
 #[tauri::command]
 async fn qiaomu_detail(state: State<'_, AppState>, episode_id: String) -> Res<qiaomu::Detail> {
-    let ep = db::get_episode(&state.db.lock().unwrap(), &episode_id).map_err(e)?.ok_or("节目不存在")?;
-    let d = if matches!(ep.transcript_type.as_deref(), Some("qiaomu-rss") | Some("podscribe")) {
+    let (ep, rewrite_id) = {
+        let conn = state.db.lock().unwrap();
+        let ep = db::get_episode(&conn, &episode_id).map_err(e)?.ok_or("节目不存在")?;
+        let rewrite_id = db::get_blob(&conn, &ep.id, "rss-rewrite-id").map_err(e)?;
+        (ep, rewrite_id)
+    };
+    let d = if ep.transcript_type.as_deref() == Some("qiaomu") {
+        let link = ep.link.clone().ok_or("这集没有网页")?;
+        qiaomu::detail(&link).await.map_err(e)?
+    } else if matches!(ep.transcript_type.as_deref(), Some("qiaomu-rss") | Some("podscribe")) {
         qiaomu::Detail { audio: None, deep_read: qiaomu::rss_rewrite(&ep.guid).await.map_err(e)?, transcript: None }
+    } else if let Some(entry_id) = rewrite_id {
+        qiaomu::Detail { audio: None, deep_read: qiaomu::rss_rewrite(&entry_id).await.map_err(e)?, transcript: None }
     } else {
         let link = ep.link.clone().ok_or("这集没有网页")?;
         qiaomu::detail(&link).await.map_err(e)?
@@ -536,6 +560,7 @@ const CONFIG_URL: &str = "https://subcast.qiaomu.ai/tools/config.json";
 
 fn apply_config(v: &Value) {
     youtube::set_clients(&v["youtubeClients"]);
+    qiaomu::set_upstream_overrides(&v["curatedUpstream"]);
 }
 
 #[tauri::command]

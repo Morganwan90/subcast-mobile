@@ -17,7 +17,7 @@ class PanelBoundary extends Component<{ children: ReactNode }, { error: string |
     ) : this.props.children;
   }
 }
-import { ChevronLeft, ChevronDown, ChevronRight, ListOrdered, Trash2, Check } from "lucide-react";
+import { ChevronLeft, ChevronDown, ChevronRight, ListOrdered, Trash2, Check, BookOpen } from "lucide-react";
 import { isNoted, notedKeys, useNotes } from "../lib/notes";
 import { LineActions, openLineActions } from "./LineActions";
 import { useLongPress } from "../lib/longPress";
@@ -341,7 +341,9 @@ function EpisodeBody({ ep, tab, setTab, startAudio }: { ep: Episode; tab: Tab; s
   // Feeds sometimes mark a deep-read that isn't there: then the tab goes away.
   const [noDeep, setNoDeep] = useState<string | null>(null);
   const { current, load } = useStore(useShallow((s) => ({ current: s.current, load: s.load })));
-  const followed = useStore((s) => ep.showId !== "single" && s.shows.some((show) => show.id === ep.showId));
+  const epShow = useStore((s) => (ep.showId !== "single" ? s.shows.find((show) => show.id === ep.showId) : undefined));
+  const followed = !!epShow;
+  const hasDeep = !!ep.deep && noDeep !== ep.id;
   const titleZh = useZh(ep.title);
   const isCurrent = current?.id === ep.id;
   const [draft, setDraft] = useState("");
@@ -489,6 +491,11 @@ function EpisodeBody({ ep, tab, setTab, startAudio }: { ep: Episode; tab: Tab; s
               {followed && ep.showTitle ? <button className="ep-show-link" onClick={() => useStore.getState().go({ kind: "show", id: ep.showId })}>{showName(ep.showTitle)}<ChevronRight size={13} aria-hidden /></button>
                 : ep.showTitle && ep.showId !== "single" ? <span className="ep-show-name">{showName(ep.showTitle)}</span> : null}
               <span>{[duration(ep.duration), date(ep.published)].filter(Boolean).join(" · ")}</span>
+              {epShow?.kind === "qiaomu" && !hasDeep && (
+                <span className="ep-deep-pending" title={t("已同步官方最新音频，乔木精读上线后会自动补齐")}>
+                  <BookOpen size={11} /> {t("精读生成中")}
+                </span>
+              )}
             </p>
           </div>
         </div>
@@ -522,7 +529,7 @@ function EpisodeBody({ ep, tab, setTab, startAudio }: { ep: Episode; tab: Tab; s
           )}
           {visited.includes("deep") && (
             <div className={`tab-pane ${tab === "deep" ? "" : "off"}`} hidden={tab !== "deep"}>
-              <PanelBoundary>{ep.deep && noDeep !== ep.id
+              <PanelBoundary>{hasDeep
                 ? <DeepRead ep={ep} onMissing={() => setNoDeep(ep.id)}><ArticlePanel ep={ep} onSubtitles={() => setTab("transcript")} /></DeepRead>
                 : <ArticlePanel ep={ep} onSubtitles={() => setTab("transcript")} />}</PanelBoundary>
             </div>
