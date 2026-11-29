@@ -48,7 +48,7 @@
 /* ---- UI & Interaction Polish Pack ---- */
 
 /* 1. Boot screen: centered mark + editorial wordmark */
-.boot { display: grid; place-content: center; justify-items: center; gap: 12px; height: 100dvh; background: var(--bg); }
+.boot { display: grid; place-content: center; justify-items: center; gap: 12px; height: 100%; background: var(--bg); }
 .boot-logo { border-radius: 16px; box-shadow: 0 10px 28px -12px color-mix(in srgb, var(--text) 35%, transparent); }
 .boot-name { font: 650 22px/1.2 var(--display); letter-spacing: .04em; color: var(--text-2); }
 @media (prefers-reduced-motion: no-preference) {
@@ -137,7 +137,7 @@
 
 /* 7. Bottom-docked SelectionTools bar (never overlaps native OS callout) */
 .sel-bar.sel-dock {
-  position: fixed !important; left: 12px !important; right: 12px !important; top: auto !important;
+  position: fixed !important; left: calc(12px + var(--safe-left)) !important; right: calc(12px + var(--safe-right)) !important; top: auto !important;
   bottom: calc(var(--safe-bottom) + 14px) !important; transform: none !important;
   z-index: 70; max-width: 520px; margin-inline: auto;
   padding: 6px; border-radius: 18px;
@@ -281,4 +281,18 @@
 }
 @media (prefers-color-scheme: dark) {
   .m-app .mini { box-shadow: 0 14px 36px -12px rgba(0, 0, 0, .6), inset 0 0 0 1px rgba(255, 240, 224, .06); }
+}
+
+.ep-deep-pending {
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+  margin-left: 6px;
+  padding: 1px 7px;
+  border-radius: 999px;
+  background: var(--soft);
+  color: var(--text-2);
+  font-size: 11px;
+  line-height: 1.4;
+  vertical-align: middle;
 }

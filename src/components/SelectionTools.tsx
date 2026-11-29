@@ -10,6 +10,16 @@ import { Modal } from "./Chrome";
 import logoUrl from "../assets/logo.png";
 
 const ZONES = ".deep-body, .lines, .notes-body, .chat-scroll, .summary";
+const EDITABLE = 'input, textarea, select, [contenteditable=""], [contenteditable="true"]';
+
+function notifyNativeEditing(editing: boolean) {
+  const w = window as unknown as {
+    SubcastAndroid?: { setEditing?: (on: boolean) => void };
+    webkit?: { messageHandlers?: { subcastEditing?: { postMessage: (on: boolean) => void } } };
+  };
+  try { w.SubcastAndroid?.setEditing?.(editing); } catch { /* ignore */ }
+  try { w.webkit?.messageHandlers?.subcastEditing?.postMessage(editing); } catch { /* ignore */ }
+}
 
 interface Sel { text: string; x: number; y: number; below: boolean; ts?: string }
 /** A poster asked for: selected text, or a whole subtitle line with its two languages kept apart (LineActions). */
@@ -25,25 +35,43 @@ export function SelectionTools() {
   const [poster, setPoster] = useState<PosterRequest | null>(null);
   const timer = useRef<number | undefined>(undefined);
   useEffect(() => {
+    const syncEditing = () => {
+      const el = document.activeElement as HTMLElement | null;
+      notifyNativeEditing(!!el?.closest(EDITABLE));
+    };
+    const onFocusIn = (e: FocusEvent) => {
+      const el = e.target as HTMLElement | null;
+      notifyNativeEditing(!!el?.closest(EDITABLE));
+    };
+    const onFocusOut = () => window.setTimeout(syncEditing, 0);
+    syncEditing();
+    document.addEventListener("focusin", onFocusIn, true);
+    document.addEventListener("focusout", onFocusOut, true);
+
     const read = () => {
       const s = window.getSelection();
       if (!s || s.isCollapsed || !s.rangeCount) { setSel(null); setTr(null); return; }
       const text = s.toString().replace(/\s+/g, " ").trim();
       const r = s.getRangeAt(0);
       const host = (r.commonAncestorContainer.nodeType === 1 ? r.commonAncestorContainer : r.commonAncestorContainer.parentElement) as HTMLElement | null;
-      if (text.length < 4 || !host?.closest(ZONES) || host.closest(".sel-bar")) { setSel(null); return; }
+      if (text.length < 4 || !host?.closest(ZONES) || host.closest(".sel-bar") || host.closest(EDITABLE)) { setSel(null); return; }
       const rect = r.getBoundingClientRect();
       const ts = (r.startContainer.parentElement?.closest(".line")?.querySelector(".line-time")?.textContent ?? undefined) || undefined;
       const below = rect.top < 70;
       setTr(null);
       setSel({ text, x: Math.max(8, Math.min(rect.left + rect.width / 2, innerWidth - 8)), y: below ? rect.bottom + 10 : rect.top - 10, below, ts });
     };
-    const onChange = () => { window.clearTimeout(timer.current); timer.current = window.setTimeout(read, 220); };
+    const onChange = () => { window.clearTimeout(timer.current); timer.current = window.setTimeout(read, 140); };
     document.addEventListener("selectionchange", onChange);
     // A held subtitle line asks for a poster of itself (LineActions).
     const onPoster = (e: Event) => { const d = (e as CustomEvent<PosterRequest>).detail; if (d?.text) setPoster(d); };
     window.addEventListener("subcast-poster", onPoster);
-    return () => { document.removeEventListener("selectionchange", onChange); window.removeEventListener("subcast-poster", onPoster); };
+    return () => {
+      document.removeEventListener("focusin", onFocusIn, true);
+      document.removeEventListener("focusout", onFocusOut, true);
+      document.removeEventListener("selectionchange", onChange);
+      window.removeEventListener("subcast-poster", onPoster);
+    };
   }, []);
 
   const episode = async (): Promise<Episode | null> => {
@@ -67,7 +95,7 @@ export function SelectionTools() {
   return (
     <>
       {sel && (
-        <div className="sel-bar sel-dock" role="toolbar" aria-label={t("选中文字操作")} onMouseDown={(e) => e.preventDefault()}>
+        <div className="sel-bar sel-dock" role="toolbar" aria-label={t("选中文字操作")} onMouseDown={(e) => e.preventDefault()} onPointerDown={(e) => e.preventDefault()}>
           {tr && <div className="sel-tr">{tr === "…" ? <Loader2 size={14} className="spin" /> : tr}</div>}
           <div className="sel-actions">
             <button onClick={() => { const text = sel.text; setSel(null); window.getSelection()?.removeAllRanges(); window.dispatchEvent(new CustomEvent("subcast-ask-selection", { detail: text })); }}><MessageCircle size={16} /><span>{t("提问")}</span></button>

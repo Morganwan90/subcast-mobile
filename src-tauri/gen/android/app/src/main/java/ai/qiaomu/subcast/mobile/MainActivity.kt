@@ -3,8 +3,12 @@ package ai.qiaomu.subcast.mobile
 import android.content.pm.ActivityInfo
 import android.graphics.Bitmap
 import android.graphics.Color
+import android.graphics.Rect
 import android.net.Uri
 import android.os.Bundle
+import android.view.ActionMode
+import android.view.Menu
+import android.view.MenuItem
 import android.view.View
 import android.view.WindowManager
 import android.webkit.ConsoleMessage
@@ -26,6 +30,7 @@ import androidx.core.view.WindowInsetsControllerCompat
 class MainActivity : TauriActivity() {
   private var appWebView: WebView? = null
   private var videoFullscreen = false
+  @Volatile private var editingText = false
 
   // App handles in-page back navigation (sheets, dialogs, episode/show history) instead of WebView history.
   override val handleBackNavigation: Boolean = false
@@ -35,7 +40,59 @@ class MainActivity : TauriActivity() {
     fun setFullscreen(on: Boolean) {
       runOnUiThread { setVideoFullscreen(on) }
     }
+
+    @JavascriptInterface
+    fun setEditing(on: Boolean) {
+      editingText = on
+    }
   }
+
+  /** Suppress Android's floating Copy/Translate/Search toolbar during reading selection while keeping drag handles intact. */
+  private fun wrapReadingActionMode(callback: ActionMode.Callback?): ActionMode.Callback? {
+    if (callback == null || editingText) return callback
+    if (callback is ActionMode.Callback2) {
+      return object : ActionMode.Callback2() {
+        override fun onCreateActionMode(mode: ActionMode, menu: Menu): Boolean {
+          val ok = callback.onCreateActionMode(mode, menu)
+          if (!editingText) menu.clear()
+          return ok
+        }
+        override fun onPrepareActionMode(mode: ActionMode, menu: Menu): Boolean {
+          val ok = callback.onPrepareActionMode(mode, menu)
+          if (!editingText) menu.clear()
+          return ok
+        }
+        override fun onActionItemClicked(mode: ActionMode, item: MenuItem): Boolean =
+          callback.onActionItemClicked(mode, item)
+        override fun onDestroyActionMode(mode: ActionMode) =
+          callback.onDestroyActionMode(mode)
+        override fun onGetContentRect(mode: ActionMode, view: View?, outRect: Rect) =
+          callback.onGetContentRect(mode, view, outRect)
+      }
+    }
+    return object : ActionMode.Callback {
+      override fun onCreateActionMode(mode: ActionMode, menu: Menu): Boolean {
+        val ok = callback.onCreateActionMode(mode, menu)
+        if (!editingText) menu.clear()
+        return ok
+      }
+      override fun onPrepareActionMode(mode: ActionMode, menu: Menu): Boolean {
+        val ok = callback.onPrepareActionMode(mode, menu)
+        if (!editingText) menu.clear()
+        return ok
+      }
+      override fun onActionItemClicked(mode: ActionMode, item: MenuItem): Boolean =
+        callback.onActionItemClicked(mode, item)
+      override fun onDestroyActionMode(mode: ActionMode) =
+        callback.onDestroyActionMode(mode)
+    }
+  }
+
+  override fun onWindowStartingActionMode(callback: ActionMode.Callback?): ActionMode? =
+    super.onWindowStartingActionMode(wrapReadingActionMode(callback))
+
+  override fun onWindowStartingActionMode(callback: ActionMode.Callback?, type: Int): ActionMode? =
+    super.onWindowStartingActionMode(wrapReadingActionMode(callback), type)
 
   /** Switches between immersive landscape video full screen (with SubCast bilingual subtitles) and normal portrait. */
   fun setVideoFullscreen(on: Boolean) {
