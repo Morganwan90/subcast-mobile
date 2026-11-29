@@ -41,6 +41,7 @@ export function ReadingSettings() {
 
       <SettingGroup title={t("字幕")}>
         <SettingSelect label={t("字幕显示")} value={settings.subtitleMode} options={[["bilingual", t("双语")], ["translation", t("中文")], ["original", t("原文")]]} onChange={(subtitleMode) => save({ subtitleMode })} />
+        <SettingSelect label={t("译文位置")} value={settings.translationBelow ? "below" : "above"} options={[["above", t("原文上方")], ["below", t("原文下方")]]} onChange={(v) => save({ translationBelow: v === "below" })} />
         <SettingSelect label={t("字号")} value={settings.subtitleSize ?? "m"} options={[["s", t("小")], ["m", t("标准")], ["l", t("大")], ["xl", t("特大")]]} onChange={(subtitleSize) => save({ subtitleSize })} />
         <SettingSelect label={t("字体")} value={settings.subtitleFont ?? "sans"} options={(Object.keys(SUB_FONTS) as (keyof typeof SUB_FONTS)[]).map((id) => [id, fontName(id)])} onChange={(subtitleFont) => save({ subtitleFont })} />
         <SettingSelect label={t("视频字幕背景")} value={settings.subtitleLook ?? "outline"} options={[["box", t("半透明底")], ["outline", t("描边，无底")]]} onChange={(subtitleLook) => save({ subtitleLook })} />

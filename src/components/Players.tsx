@@ -244,11 +244,12 @@ const vttText = (x: string) => x.replace(/&/g, "&amp;").replace(/</g, "&lt;").re
 /** A WebVTT file of the timeline: iOS shows it in its own full-screen video player, where page overlays can't go. */
 function useCueTrack(ep: Episode): string | null {
   const cues = useCueTimeline(ep);
+  const below = useStore((s) => s.settings.translationBelow === true);
   const url = useMemo(() => {
     if (!cues?.length) return null;
-    const body = cues.map((c, i) => `${i + 1}\n${vttTime(c.s)} --> ${vttTime(c.e)}\n${[c.zh, c.o].filter(Boolean).map((x) => vttText(x!)).join("\n")}`).join("\n\n");
+    const body = cues.map((c, i) => `${i + 1}\n${vttTime(c.s)} --> ${vttTime(c.e)}\n${(below ? [c.o, c.zh] : [c.zh, c.o]).filter(Boolean).map((x) => vttText(x!)).join("\n")}`).join("\n\n");
     return URL.createObjectURL(new Blob([`WEBVTT\n\n${body}\n`], { type: "text/vtt" }));
-  }, [cues]);
+  }, [cues, below]);
   useEffect(() => () => { if (url) URL.revokeObjectURL(url); }, [url]);
   return url;
 }

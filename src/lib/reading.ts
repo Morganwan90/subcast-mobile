@@ -22,6 +22,7 @@ export function useReadingSettings() {
     root.setProperty("--sub-font", f ? `${f.family}, var(--font, system-ui)` : "inherit");
     document.documentElement.dataset.subLook = s.subtitleLook ?? "outline";
     document.documentElement.dataset.nextLine = s.audioNextLine ? "on" : "off";
+    document.documentElement.dataset.transPos = s.translationBelow ? "below" : "above";
     // 精读 articles (乔木精读 and AI 精读). Legacy "sys" maps to Noto Serif SC.
     const rfId = s.readFont === "sys" ? "serif" : s.readFont;
     const rf = POSTER_FONTS.find((x) => x.id === rfId);
@@ -37,5 +38,5 @@ export function useReadingSettings() {
     root.setProperty("--read-size", `${s.readSize ?? READ_SIZE.base}px`);
     root.setProperty("--read-leading", String(READ_LEADING[s.readLeading ?? "normal"]));
     document.documentElement.dataset.readPaper = s.readPaper ?? "plain";
-  }, [s.subtitleSize, s.subtitleFont, s.subtitleLook, s.chatSize, s.audioNextLine, s.readFont, s.readSize, s.readLeading, s.readPaper]);
+  }, [s.subtitleSize, s.subtitleFont, s.subtitleLook, s.chatSize, s.audioNextLine, s.translationBelow, s.readFont, s.readSize, s.readLeading, s.readPaper]);
 }

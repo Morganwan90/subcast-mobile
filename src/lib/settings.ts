@@ -45,6 +45,8 @@ export interface Settings {
   readLeading?: "tight" | "normal" | "loose";
   readPaper?: "plain" | "paper";
   audioNextLine?: boolean;
+  /** Bilingual subtitles: the translation under the original line instead of above it (unset: above). */
+  translationBelow?: boolean;
   skipBack?: number;
   /** The speed last chosen for each show (show id → rate), applied when one of its episodes loads. */
   showRates?: Record<string, number>;
