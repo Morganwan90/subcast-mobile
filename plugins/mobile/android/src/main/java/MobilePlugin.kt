@@ -63,7 +63,17 @@ class MobilePlugin(private val activity: Activity) : Plugin(activity) {
             val d = v.resources.displayMetrics.density
             safeTop = bars.top / d
             safeBottom = bars.bottom / d
-            v.post { webView.evaluateJavascript("document.documentElement.style.setProperty('--safe-top','${safeTop}px');document.documentElement.style.setProperty('--safe-bottom','${safeBottom}px');", null) }
+            safeLeft = bars.left / d
+            safeRight = bars.right / d
+            v.post {
+                webView.evaluateJavascript(
+                    "document.documentElement.style.setProperty('--safe-top','${safeTop}px');" +
+                        "document.documentElement.style.setProperty('--safe-bottom','${safeBottom}px');" +
+                        "document.documentElement.style.setProperty('--safe-left','${safeLeft}px');" +
+                        "document.documentElement.style.setProperty('--safe-right','${safeRight}px');",
+                    null,
+                )
+            }
             insets
         }
         webView.requestApplyInsets()
@@ -71,6 +81,8 @@ class MobilePlugin(private val activity: Activity) : Plugin(activity) {
 
     private var safeTop = 0f
     private var safeBottom = 0f
+    private var safeLeft = 0f
+    private var safeRight = 0f
 
     /** The bar heights, for a page that loaded after the insets arrived. */
     @Command
@@ -78,6 +90,8 @@ class MobilePlugin(private val activity: Activity) : Plugin(activity) {
         val r = JSObject()
         r.put("top", safeTop.toDouble())
         r.put("bottom", safeBottom.toDouble())
+        r.put("left", safeLeft.toDouble())
+        r.put("right", safeRight.toDouble())
         invoke.resolve(r)
     }
 

@@ -43,10 +43,12 @@ const send = (info: unknown) => invoke("plugin:mobile|now_playing", { info }).ca
 export function startNowPlaying() {
   window.__subcastBack = handleAndroidBack;
   // Android draws edge to edge without env(safe-area-inset-*): take the bar heights from the native side.
-  void invoke<{ top: number; bottom: number } | null>("plugin:mobile|insets").then((r) => {
-    if (!r || (!r.top && !r.bottom)) return;
+  void invoke<{ top: number; bottom: number; left?: number; right?: number } | null>("plugin:mobile|insets").then((r) => {
+    if (!r || (!r.top && !r.bottom && !r.left && !r.right)) return;
     document.documentElement.style.setProperty("--safe-top", `${r.top}px`);
     document.documentElement.style.setProperty("--safe-bottom", `${r.bottom}px`);
+    if (r.left != null) document.documentElement.style.setProperty("--safe-left", `${r.left}px`);
+    if (r.right != null) document.documentElement.style.setProperty("--safe-right", `${r.right}px`);
   }).catch(() => {});
   let lastKey = "";
   let lastPush = 0;
