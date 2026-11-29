@@ -57,6 +57,9 @@ const Row = memo(function Row({ index, seg, zh, active, playing, mode, pending, 
 }) {
   const showZh = mode !== "original";
   const showOrig = mode !== "translation" || (!zh && !pending);
+  // Settings › 字幕 › 译文位置. Swapped in the DOM, not with CSS order, so screen readers follow what is seen.
+  const below = useStore((s) => s.settings.translationBelow === true);
+  const zhLine = showZh && (zh ? <p className="zh">{highlight(zh, query)}</p> : pending ? <span className="skeleton" /> : null);
   return (
     <div className={`line ${active ? "active" : ""} ${current ? "hit" : ""} ${noted ? "noted" : ""}`} data-i={index} data-active={active || undefined} data-hit={current || undefined} aria-current={active ? "time" : undefined} role="button" tabIndex={0} onClick={() => onSeek(seg.start)} onKeyDown={(event) => { if (event.key === "Enter" || event.key === " ") { event.preventDefault(); onSeek(seg.start); } }}>
       <span className="line-time">
@@ -64,8 +67,9 @@ const Row = memo(function Row({ index, seg, zh, active, playing, mode, pending, 
         {active && <span className={`eq-bars ${playing ? "on" : ""}`} aria-hidden><i /><i /><i /></span>}
       </span>
       <div className="line-text">
-        {showZh && (zh ? <p className="zh">{highlight(zh, query)}</p> : pending ? <span className="skeleton" /> : null)}
+        {!below && zhLine}
         {showOrig && <p className="orig">{highlight(seg.text, query)}</p>}
+        {below && zhLine}
       </div>
       {active && (
         <button type="button" className="line-more-btn" aria-label={t("更多")} aria-haspopup="dialog"
